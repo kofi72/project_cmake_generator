@@ -23,6 +23,7 @@ int main(int argc, char** argv)
 {
   for(int i = 1; i < argc; i++)
     handle_file(argv[i]);
+  (void) global_cmake_write_all_changes();
 }
 
 void    main_handle_file(char const*const data, int data_length, const buffer& path);
@@ -41,7 +42,7 @@ void handle_file(const char * path)
     const size_t path_cstrlen = strlen(path);
     buffer path_without_file(path_cstrlen);
     load_path_no_filename(path_without_file, path, path_cstrlen);
-  
+
     smartfd fd(open(path, O_RDONLY));
     if(fd.fd < 0)
       errno_display();
@@ -166,14 +167,13 @@ void read_include_file_name(char const*const data, int &counter, int data_length
 void load_path_no_filename(buffer& placeholder, const char* path, size_t path_cstrlen)
 {
   // get file directory
-  auto path_end = std::find(std::reverse_iterator<char const*>(path+path_cstrlen), std::reverse_iterator<const char*>(path), '/');
-  if(&*path_end == path)
-  {
-    strcpy(placeholder.buf, "./" );
-    placeholder.size = strlen(placeholder.buf); // does not create memory leak
-  }
+  auto path_end = std::find(
+    std::reverse_iterator<char const*>(path+path_cstrlen), 
+    std::reverse_iterator<const char*>(path), '/');
+  if(path_end.base() == path)
+    placeholder = "./";
   else
-    placeholder.enslave(const_cast<char*>(path), &*path_end-path+1);
+    placeholder.enslave(const_cast<char*>(path), path_end.base()-path);
 }
 
 void look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename)
@@ -186,7 +186,9 @@ void look_for_source(buffer& header_file_path, const buffer& path, const buffer&
   {
     buffer source_filename;
     extract_filename(header_file_path, source_filename);
-    global_cmake_add_library(path, source_filename);
+    buffer new_path;
+    load_path_no_filename(new_path, header_file_path.buf, header_file_path.size);
+    global_cmake_add_library(new_path, source_filename);
   }
   handle_file(header_file_path.buf); // handle guessed file (systematic names)
   return;

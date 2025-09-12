@@ -11,13 +11,15 @@ struct buffer
   buffer(const buffer &to_copy);
   buffer(const buffer &to_copy, size_t new_size);
   buffer(const char*);
-  buffer();
+  buffer() noexcept;
+  buffer(buffer&& other) noexcept;
   void extend(size_t new_size);
   void enslave(char*, size_t);
   virtual ~buffer();
   buffer& operator+=(const buffer& obj);
   buffer& operator=(buffer &&obj);
   buffer& operator=(const buffer &obj);
-  int operator+(int offset) const;
+  int operator+(int offset) const noexcept;
   int operator-(int offset) const;
+  char& operator[](int index);
 };

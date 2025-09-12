@@ -15,11 +15,18 @@ std::map<std::string/*directory*/, buffer/*content*/> cache;
 // returns count of files written
 int global_cmake_write_all_changes()
 {
+  for(auto real_directory : cache)
+  {
+    std::cerr << "Directory: " << real_directory.first << '\n'
+    << std::string(real_directory.second.buf, real_directory.second.size) << '\n';
+  }
   return 0;
 }
 
 void global_cmake_add_library(buffer path, buffer filename)
 {
+  path.extend(path.size+1);
+  path.buf[path.size-1] = '\0';
   buffer real_path(PATH_MAX);
   char* retn = realpath(path.buf, real_path.buf);
   if(real_path.buf != retn)
@@ -41,20 +48,15 @@ void global_cmake_add_library(buffer path, buffer filename)
   constexpr size_t library_msg_size = strlen(library_msg);
 
   assert(filename.size > 4);
-  buffer compile_module(library_msg_size+filename.size*2-3-2+3);
+  buffer compile_module(library_msg_size+filename.size*2-2);
   memcpy(compile_module.buf, library_msg, library_msg_size);
   memcpy(compile_module.buf+library_msg_size, filename.buf, filename.size-5);
   compile_module.buf[library_msg_size+(filename-5)] = ' ';
-  memcpy(compile_module.buf+library_msg_size+(filename-5)+2, filename.buf, filename.size);
+  memcpy(compile_module.buf+library_msg_size+(filename-4), filename.buf, filename.size);
   memcpy(compile_module.buf+(compile_module-2), ")\n", 2);
   // ====
   if(cache.contains(path_as_str))
-  {
     cache[path_as_str] += compile_module;
-    std::cerr << std::string(cache[path_as_str].buf, cache[path_as_str].size) << '\n';
-  }
   else
-  {
-    cache[path_as_str] = compile_module;
-  }
+    cache.emplace(path_as_str, compile_module);
 }

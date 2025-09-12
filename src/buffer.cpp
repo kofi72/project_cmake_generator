@@ -36,7 +36,8 @@ buffer::~buffer()
 
 void buffer::enslave(char * new_buf, size_t portion)
 {
-  delete[] buf;
+  if(ownership)
+    delete[] buf;
   size = portion;
   buf = new_buf;
   ownership = false;
@@ -64,8 +65,16 @@ buffer::buffer(const char* cstr)
   strcpy(buf, cstr);
 }
 
-buffer::buffer()
-:buf(new char[1]), size(1),ownership(true) {}
+buffer::buffer() noexcept
+:buf(nullptr), size(0),ownership(false) {}
+
+buffer::buffer(buffer&& other) noexcept
+: buf(other.buf), size(other.size), ownership(other.ownership)
+{
+  other.buf = new char[1]; // Minimal valid state
+  other.size = 1;
+  other.ownership = true;
+}
 
 buffer& buffer::operator+=(const buffer& obj)
 {
@@ -98,7 +107,7 @@ buffer& buffer::operator=(const buffer &obj)
   memcpy(buf, obj.buf, obj.size);
   return *this;
 }
-int buffer::operator+(int offset) const
+int buffer::operator+(int offset) const noexcept
 {
   return size+offset;
 }
@@ -107,4 +116,11 @@ int buffer::operator-(int offset) const
   if(offset > size)
     throw std::out_of_range("attempt to use negative offset?");
   return size-offset;
+}
+
+char& buffer::operator[](int index)
+{
+  if(index >= size)
+    throw std::out_of_range("index is out of buffer range");
+  return buf[index];
 }
