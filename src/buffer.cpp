@@ -120,7 +120,11 @@ int buffer::operator-(int offset) const
 
 char& buffer::operator[](int index)
 {
+  if(!ownership)
+    throw std::logic_error("Im not the data owner!");
   if(index >= size)
     throw std::out_of_range("index is out of buffer range");
+  if(index < 0)
+    throw std::out_of_range("index is negative");
   return buf[index];
 }
