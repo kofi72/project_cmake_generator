@@ -1,24 +1,21 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
-#include "smartfd.hxx"
 #include "buffer.hxx"
+#include "smartfd.hxx"
 #include <cstring>
 #include <cerrno>
 #include <cstdlib>
 #include <algorithm>
 #include <vector>
 #include <cassert>
+#include "exception.hxx"
 
 // Stage 2
 
 #include "cmake_utils.hxx"
 
-#include "test.h"
 #include <iostream>
-
-struct errno_condition{};
-struct explored_already{};
 
 void handle_file(char const* path);
 
@@ -36,15 +33,6 @@ void    load_path_no_filename(buffer& placeholder, const char* path, size_t path
 void    look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename); 
 void    rename_ext_to_cpp(buffer& placeholder);
 void    extract_filename(const buffer& path, buffer& filename_cstr);
-
-void errno_display()
-{
-  constexpr char const*const error_msg = "\e[1;31msystem error:\e[0m \n";
-  write(STDERR_FILENO, error_msg, strlen(error_msg)-1);
-  write(STDERR_FILENO, strerror(errno), strlen(strerror(errno)));
-  write(STDERR_FILENO, error_msg+strlen(error_msg)-1, 1);
-  throw errno_condition();
-}
 
 void handle_file(const char * path)
 {
@@ -191,13 +179,13 @@ void load_path_no_filename(buffer& placeholder, const char* path, size_t path_cs
 void look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename)
 {
   rename_ext_to_cpp(header_file_path);
-  struct stat stat_data;
-  (void) get_sizeof_fd(smartfd(open(header_file_path.buf, O_RDONLY)).fd, stat_data);
-  if(std::find(explored_files.cbegin(), explored_files.cend(), stat_data.st_ino) 
+  struct stat src_stat_data;
+  stat(header_file_path.buf, &src_stat_data);
+  if(std::find(explored_files.cbegin(), explored_files.cend(), src_stat_data.st_ino)
      == explored_files.cend())
   {
     buffer source_filename;
-    extract_filename(path, source_filename);
+    extract_filename(header_file_path, source_filename);
     global_cmake_add_library(path, source_filename);
   }
   handle_file(header_file_path.buf); // handle guessed file (systematic names)

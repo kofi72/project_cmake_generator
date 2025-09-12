@@ -1,3 +1,4 @@
+#include "test.h"
 #include "buffer.hxx"
 #include <cstring>
 #include <memory.h>
@@ -15,9 +16,6 @@ int main()
   srand(time(NULL));
   using std::cerr, std::setw;
   cerr << std::left;
-
-  constexpr int setw_off = 32;
-  constexpr int sizeof_test = 4096;
 
   cerr << setw(setw_off) << "Testing alloc and access...";
   buffer buff1(sizeof_test);
