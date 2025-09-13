@@ -27,6 +27,9 @@ int     global_cmake_write_all_changes();
 std::string  global_cmake_add_library
     (const buffer& path, const buffer& filename, const bool dry_run);
 
+void    global_cmake_add_directory
+    (const buffer&, const buffer& link_name);
+
 void    global_cmake_add_executable
     (const buffer& path, const buffer& filename);
 

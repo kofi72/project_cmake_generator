@@ -106,6 +106,25 @@ void global_cmake_add_executable(const buffer& path, const buffer& filename)
     cache.emplace(path_as_str, std::make_tuple(buffer(), compile_module, buffer()));
 }
 
+void  global_cmake_add_directory(const buffer& path, const buffer& link_name)
+{
+  std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
+  // ====
+  constexpr char const * const addsub_msg = "add_subdirectory(";
+  constexpr size_t addsub_msg_size = strlen(addsub_msg);
+
+  buffer compile_module(addsub_msg_size+link_name.size);
+  memcpy(compile_module.buf, addsub_msg, addsub_msg_size);
+  memcpy(compile_module.buf+addsub_msg_size, link_name.buf, link_name.size-1);
+  compile_module += buffer(")\n", 2);
+  // ====
+  if(cache.contains(path_as_str))
+    std::get<0>(cache[path_as_str]) += compile_module;
+  else
+    cache.emplace(path_as_str, std::make_tuple(compile_module, buffer(), buffer()));
+}
+
+
 void global_cmake_link_libraries(const buffer& path, const buffer& filename, const std::set<std::string>& list)
 {
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";

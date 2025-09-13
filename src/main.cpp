@@ -14,8 +14,11 @@
 #include <iostream>
 #include <set>
 
+constexpr const bool conserve_origin_directory = true;
 
 #include "cmake_utils.hxx"
+#include <dirent.h>
+#include <sys/types.h>
 
 constexpr const bool inform_rpt = false;
 
@@ -23,6 +26,7 @@ constexpr const bool inform_rpt = false;
 void handle_file(char const* path, const buffer& path_no_fn);
 std::set<std::string> links;
 std::vector<ino_t> explored_files;
+std::vector<ino_t> explored_directories;
 
 int main(int argc, char** argv)
 {
@@ -34,6 +38,18 @@ int main(int argc, char** argv)
     const size_t path_cstrlen = strlen(argv[i]);
     buffer path_without_file(path_cstrlen);
     load_path_no_filename(path_without_file, argv[i], path_cstrlen);
+    if constexpr(conserve_origin_directory)
+    {
+      DIR *origin_directory = opendir(path_without_file.buf);
+      struct dirent *directory_info;
+      do
+      {
+        directory_info = readdir(origin_directory);
+      }while(not strcmp(directory_info->d_name, ".") == 0);
+      
+      // ensure we dont add subdirectory .
+      explored_directories.push_back(directory_info->d_ino);
+    } // - constexpr preserve origin dir inode
 
     handle_file(argv[i], path_without_file);
     global_cmake_add_executable(path_without_file, strrchr(argv[i], '/')+1);
@@ -182,6 +198,24 @@ void read_include_file_name(char const*const data, int &counter, int data_length
 
   if constexpr(debug_paths)
     std::clog << "main.cpp" << ":" << __LINE__ << " Now i constructed a path relative to me \e[35m" << final_path.buf << "\e[0m\n";
+
+  buffer path_only;
+  load_path_no_filename(path_only, final_path.buf, final_path.size);
+
+  // check if we know this directory
+  DIR* may_be_new_directory = opendir(path_only.buf);
+  struct dirent* directory_information;
+  do
+  {
+    directory_information = readdir(may_be_new_directory);
+  }while(not strcmp(directory_information->d_name, ".") == 0);
+  
+  if(std::find(explored_directories.cbegin(), explored_directories.cend(), directory_information->d_ino)
+    == explored_directories.cend())
+  {
+    global_cmake_add_directory(path, path_only);
+    explored_directories.push_back(directory_information->d_ino);
+  }
 
   handle_file(final_path.buf, path); // recursively handle included file
   look_for_source(final_path, path, filename);
