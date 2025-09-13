@@ -2,6 +2,8 @@
 #include <iostream>
 #include <cstring>
 #include <algorithm>
+#include <cstdlib>
+#include <limits.h>
 
 // get file directory
 void load_path_no_filename(buffer& placeholder, const char* path, size_t path_cstrlen)
@@ -55,4 +57,24 @@ void    rename_ext_to(buffer& placeholder, const char * const ext)
   if constexpr(debug_paths)
     std::clog <<  " and i got: " << placeholder.buf << '\n';
   return;
+}
+
+std::string get_real_path(const buffer& virt_path)
+{
+  buffer real_path(PATH_MAX);
+  const char* retn = realpath(virt_path.buf, real_path.buf);
+  if(real_path.buf != retn)
+  {
+    if(errno == ENOENT)
+    {
+      buffer path_fix("./");
+      path_fix += virt_path;
+      retn = realpath(path_fix.buf, real_path.buf);
+      if(retn != real_path.buf)
+        throw std::runtime_error("Failed to resolve real path");
+    }
+    else
+      throw std::runtime_error(strerror(errno));
+  }
+  return real_path.buf;
 }
