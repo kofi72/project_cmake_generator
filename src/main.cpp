@@ -12,6 +12,7 @@
 #include "exception.hxx"
 #include "path_utils.hxx"
 #include <iostream>
+#include <set>
 
 
 #include "cmake_utils.hxx"
@@ -20,17 +21,14 @@ constexpr const bool inform_rpt = false;
 
 
 void handle_file(char const* path, const buffer& path_no_fn);
-buffer links;
+std::set<std::string> links;
 std::vector<ino_t> explored_files;
 
 int main(int argc, char** argv)
 {
   for(int i = 1; i < argc; i++)
   {
-    // store this executables link targets
-    //buffer links;
-    links = buffer();
-    explored_files.clear();
+    links.clear();
     
     // get file path
     const size_t path_cstrlen = strlen(argv[i]);
@@ -227,13 +225,13 @@ void test_for_source(const buffer& path)
   if(std::find(explored_files.cbegin(), explored_files.cend(), src_stat_data.st_ino)
      == explored_files.cend())
   {
-    links += global_cmake_add_library(new_path, source_filename, false);
+    links.insert(global_cmake_add_library(new_path, source_filename, false));
   }
   else
   {
     if constexpr(debug_paths)
       std::clog << "\e[31mAlready proccessed\e[0m\n";
-    links += global_cmake_add_library(new_path, source_filename, true);
+    links.insert(global_cmake_add_library(new_path, source_filename, true));
   }
   handle_file(path.buf, new_path); // handle guessed file (systematic names)
   return;

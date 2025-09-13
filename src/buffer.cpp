@@ -143,3 +143,12 @@ buffer& buffer::append(char what)
   buf[size-1] = what;
   return *this;
 }
+
+buffer& buffer::operator+=(const std::string &str)
+{
+  const size_t old_size = size;
+  const size_t extension_length = str.length();
+  this->extend(old_size+extension_length);
+  memcpy(buf + old_size, str.data(), extension_length);
+  return *this;
+}

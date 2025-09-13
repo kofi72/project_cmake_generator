@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdlib>
+#include <string>
 
 struct buffer
 {
@@ -24,4 +25,5 @@ struct buffer
   int operator-(int offset) const;
   char& operator[](int index);
   buffer& append(char what);
+  buffer& operator+=(const std::string &str);
 };

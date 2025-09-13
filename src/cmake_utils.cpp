@@ -57,7 +57,7 @@ int global_cmake_write_all_changes()
   return 0;
 }
 
-buffer global_cmake_add_library(const buffer& path, const buffer& filename, const bool dry_run)
+std::string global_cmake_add_library(const buffer& path, const buffer& filename, const bool dry_run)
 {
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
   // ====
@@ -67,7 +67,7 @@ buffer global_cmake_add_library(const buffer& path, const buffer& filename, cons
   buffer link_name = extract_link_name(path, filename);
 
   if(dry_run)
-    return link_name.append(' ');
+    return std::string(link_name.buf, link_name.size)+' ';;
 
   buffer compile_module(library_msg_size+filename.size+link_name.size+2);
   memcpy(compile_module.buf, library_msg, library_msg_size);
@@ -81,9 +81,7 @@ buffer global_cmake_add_library(const buffer& path, const buffer& filename, cons
   else
     cache.emplace(path_as_str, std::make_tuple(compile_module, buffer(), buffer()));
 
-  buffer retn(filename.buf, filename.size-4);
-  retn[filename.size-5] = ' ';
-  return retn;
+  return std::string(link_name.buf, link_name.size)+' ';;
 }
 
 void global_cmake_add_executable(const buffer& path, const buffer& filename)
@@ -108,7 +106,7 @@ void global_cmake_add_executable(const buffer& path, const buffer& filename)
     cache.emplace(path_as_str, std::make_tuple(buffer(), compile_module, buffer()));
 }
 
-void global_cmake_link_libraries(const buffer& path, const buffer& filename, const buffer& list)
+void global_cmake_link_libraries(const buffer& path, const buffer& filename, const std::set<std::string>& list)
 {
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
   // ====
@@ -121,7 +119,8 @@ void global_cmake_link_libraries(const buffer& path, const buffer& filename, con
   memcpy(compile_module.buf, link_msg, link_msg_size);
   memcpy(compile_module.buf+link_msg_size, link_name.buf, link_name.size);
   compile_module.buf[link_msg_size+link_name.size] = ' ';
-  compile_module += list;
+  for(auto item : list)
+    compile_module += item;
   compile_module += buffer(")\n", 2);
 
   // ====

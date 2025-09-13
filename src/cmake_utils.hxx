@@ -3,6 +3,7 @@
 #include "buffer.hxx"
 #include <string>
 #include <tuple>
+#include <set>
 
 #define scramble_targets false
 #if scramble_targets 
@@ -23,14 +24,14 @@ extern std::map<std::string/*directory*/,
 // returns count of files written
 int     global_cmake_write_all_changes();
 
-buffer  global_cmake_add_library
+std::string  global_cmake_add_library
     (const buffer& path, const buffer& filename, const bool dry_run);
 
 void    global_cmake_add_executable
     (const buffer& path, const buffer& filename);
 
 void    global_cmake_link_libraries
-    (const buffer& path, const buffer& filename, const buffer& list);
+    (const buffer& path, const buffer& filename, const std::set<std::string>& list);
 
 buffer  extract_link_name
     (const buffer& path, const buffer& filename);

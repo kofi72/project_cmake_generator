@@ -140,7 +140,7 @@ int main()
     cerr << setw(setw_off) << "Test append operator 5...";
     std::map<char, buffer> test_map;
     test_map.emplace('\0', "test");
-    test_map['\0'] += " continue";
+    test_map['\0'] += buffer(" continue");
     if(not(memcmp(test_map['\0'].buf, "test\0 continue\0", 15) == 0))
       throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
@@ -183,6 +183,20 @@ int main()
     cerr << setw(setw_off) << "Test limited cstr constr....";
     buffer placeholder("meow", 2);
     if(not(strcmp(placeholder.buf, "me") == 0))
+      throw test_failed();
+    cerr << "\e[1;32mPassed\e[0m\n";
+  }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+
+  try
+  {
+    cerr << setw(setw_off) << "Test += string....";
+    buffer placeholder("meow", 2);
+    placeholder += std::string("ow");
+    if(not(memcmp(placeholder.buf, "me\0ow", 5) == 0))
       throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
