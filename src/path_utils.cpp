@@ -100,10 +100,6 @@ buffer traverse(const buffer& from, const buffer& to)
   
   // First lets back up until first shared directory
 
-  result.buf[result_index++] = '.';
-  result.buf[result_index++] = '.';
-  result.buf[result_index++] = '/';
-
   for(size_t bgn_i = i; bgn[bgn_i]; bgn_i++)
   {
     if(bgn[bgn_i] == '/')
