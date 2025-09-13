@@ -45,7 +45,7 @@ int main(int argc, char** argv)
       do
       {
         directory_info = readdir(origin_directory);
-      }while(not strcmp(directory_info->d_name, ".") == 0);
+      }while(not (strcmp(directory_info->d_name, ".") == 0));
       
       // ensure we dont add subdirectory .
       explored_directories.push_back(directory_info->d_ino);
@@ -208,12 +208,12 @@ void read_include_file_name(char const*const data, int &counter, int data_length
   do
   {
     directory_information = readdir(may_be_new_directory);
-  }while(not strcmp(directory_information->d_name, ".") == 0);
+  }while(not (strcmp(directory_information->d_name, ".") == 0));
   
   if(std::find(explored_directories.cbegin(), explored_directories.cend(), directory_information->d_ino)
     == explored_directories.cend())
   {
-    global_cmake_add_directory(path, path_only);
+    global_cmake_add_directory(path, traverse(path, path_only));
     explored_directories.push_back(directory_information->d_ino);
   }
 

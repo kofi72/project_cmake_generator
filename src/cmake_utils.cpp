@@ -20,7 +20,7 @@ std::map<std::string/*directory*/,
 
 buffer  extract_link_name(const buffer& path, const buffer& filename)
 {
-  constexpr size_t ext_size_w_null = strlen(".cpp")+1;
+  /*constexpr*/ size_t ext_size_w_null = strlen(".cpp")+1;
   buffer link_name(filename.buf, filename.size-ext_size_w_null);
 #if scramble_targets == false
   return link_name;
@@ -62,7 +62,7 @@ std::string global_cmake_add_library(const buffer& path, const buffer& filename,
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
   // ====
   constexpr char const * const library_msg = "add_library(";
-  constexpr size_t library_msg_size = strlen(library_msg);
+  /*constexpr*/ size_t library_msg_size = strlen(library_msg);
 
   buffer link_name = extract_link_name(path, filename);
 
@@ -89,7 +89,7 @@ void global_cmake_add_executable(const buffer& path, const buffer& filename)
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
   // ====
   constexpr char const * const executable_msg = "add_executable(";
-  constexpr size_t executable_msg_size = strlen(executable_msg);
+  /*constexpr*/ size_t executable_msg_size = strlen(executable_msg);
 
   buffer link_name = extract_link_name(path, filename);
 
@@ -111,7 +111,7 @@ void  global_cmake_add_directory(const buffer& path, const buffer& link_name)
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
   // ====
   constexpr char const * const addsub_msg = "add_subdirectory(";
-  constexpr size_t addsub_msg_size = strlen(addsub_msg);
+  /*constexpr*/ size_t addsub_msg_size = strlen(addsub_msg);
 
   buffer compile_module(addsub_msg_size+link_name.size);
   memcpy(compile_module.buf, addsub_msg, addsub_msg_size);
@@ -130,7 +130,7 @@ void global_cmake_link_libraries(const buffer& path, const buffer& filename, con
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
   // ====
   constexpr char const * const link_msg = "target_link_libraries(";
-  constexpr size_t link_msg_size = strlen(link_msg);
+  /*constexpr*/ size_t link_msg_size = strlen(link_msg);
 
   buffer link_name(extract_link_name(path, filename));
 

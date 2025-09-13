@@ -61,20 +61,66 @@ void    rename_ext_to(buffer& placeholder, const char * const ext)
 
 std::string get_real_path(const buffer& virt_path)
 {
-  buffer real_path(PATH_MAX);
-  const char* retn = realpath(virt_path.buf, real_path.buf);
-  if(real_path.buf != retn)
+  char* retn = realpath(virt_path.buf, NULL);
+  if(NULL == retn)
   {
     if(errno == ENOENT)
     {
       buffer path_fix("./");
       path_fix += virt_path;
-      retn = realpath(path_fix.buf, real_path.buf);
-      if(retn != real_path.buf)
+      retn = realpath(path_fix.buf, NULL);
+      if(retn == NULL)
         throw std::runtime_error("Failed to resolve real path");
     }
     else
       throw std::runtime_error(strerror(errno));
   }
-  return real_path.buf;
+  std::string retn_str = retn;
+  free(retn);
+  return retn_str;
+}
+
+// both buffers below are to be NULL terminated
+buffer traverse(const buffer& from, const buffer& to)
+{
+  // both paths are relative to us
+  char *bgn = realpath(from.buf, NULL),
+    *end = realpath(to.buf, NULL);
+
+  if(bgn== NULL or end == NULL)
+    throw std::runtime_error("could not resolve real path");
+
+  size_t i = 0;
+  while(bgn[i] && end[i] && (bgn[i] == end[i]))
+    i++;
+  i++;
+
+  size_t result_index = 0;
+  buffer result(PATH_MAX);
+  
+  // First lets back up until first shared directory
+
+  result.buf[result_index++] = '.';
+  result.buf[result_index++] = '.';
+  result.buf[result_index++] = '/';
+
+  for(size_t bgn_i = i; bgn[bgn_i]; bgn_i++)
+  {
+    if(bgn[bgn_i] == '/')
+    {
+      result.buf[result_index++] = '.';
+      result.buf[result_index++] = '.';
+      result.buf[result_index++] = '/';
+    }
+  }
+
+  // Now lets step into the different directory
+
+  strcpy(result.buf+result_index, end+i);
+
+  std::cerr << "The relative dir is: " << result.buf << '\n';
+
+  free(bgn);
+  free(end);
+  return buffer(result.buf); // this constructor shrinks buffer to fit cstr
 }
