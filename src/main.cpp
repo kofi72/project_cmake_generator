@@ -13,17 +13,31 @@
 #include "path_utils.hxx"
 #include <iostream>
 
-// Stage 2
 
 #include "cmake_utils.hxx"
 
+constexpr const bool inform_rpt = false;
 
-void handle_file(char const* path);
+
+void handle_file(char const* path, const buffer& path_no_fn);
+buffer links;
 
 int main(int argc, char** argv)
 {
   for(int i = 1; i < argc; i++)
-    handle_file(argv[i]);
+  {
+    // store this executables link targets
+    //buffer links;
+    links = buffer();
+    
+    // get file path
+    const size_t path_cstrlen = strlen(argv[i]);
+    buffer path_without_file(path_cstrlen);
+    load_path_no_filename(path_without_file, argv[i], path_cstrlen);
+
+    handle_file(argv[i], path_without_file);
+    global_cmake_link_libraries(path_without_file, strrchr(argv[i], '/')+1, links);
+  }
   (void) global_cmake_write_all_changes();
 }
 
@@ -34,16 +48,12 @@ int     load_file_content(int fd, buffer& placeholder, char const*const path);
 void    read_include_file_name(char const*const data, int &counter, int data_length, const buffer& path);
 void    look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename); 
 
-void handle_file(const char * path)
+void handle_file(const char * path, const buffer& path_without_file)
 {
   if constexpr(debug_paths)
       std::clog << "main.cpp" << ":" << __LINE__ << " Now i will be handling cstr file " << path << '\n';
   try
   {
-    const size_t path_cstrlen = strlen(path);
-    buffer path_without_file(path_cstrlen);
-    load_path_no_filename(path_without_file, path, path_cstrlen);
-
     if constexpr(debug_paths)
       std::clog << "main.cpp" << ":" << __LINE__ << "I extracted a char[] path: " << std::string(path_without_file.buf, path_without_file.size) << '\n';
 
@@ -83,8 +93,8 @@ size_t get_sizeof_fd(int fd, struct stat& stat_data)
   if(std::find(explored_files.cbegin(), explored_files.cend(), stat_data.st_ino) 
      != explored_files.cend())
   {
-    constexpr char const * const skip_msg = "\e[1;32mRepetition of file!\e[0m\n";
-    write(STDERR_FILENO, skip_msg, strlen(skip_msg));
+    if constexpr(inform_rpt)
+      std::clog << "\e[1;32mRepetition of file!\e[0m\n";
     throw explored_already();
   }
 
@@ -169,7 +179,7 @@ void read_include_file_name(char const*const data, int &counter, int data_length
   if constexpr(debug_paths)
     std::clog << "main.cpp" << ":" << __LINE__ << " Now i constructed a path relative to me \e[35m" << final_path.buf << "\e[0m\n";
 
-  handle_file(final_path.buf); // recursively handle included file
+  handle_file(final_path.buf, path); // recursively handle included file
   look_for_source(final_path, path, filename);
   return;
 }
@@ -200,6 +210,7 @@ void test_for_source(const buffer& path)
     else
       errno_display();
   }
+  buffer new_path;
   if constexpr(debug_paths)
       std::clog << "i assume source file at \e[32m" << path.buf << "\e[0m\n";
   if(std::find(explored_files.cbegin(), explored_files.cend(), src_stat_data.st_ino)
@@ -207,12 +218,13 @@ void test_for_source(const buffer& path)
   {
     buffer source_filename;
     extract_filename(path, source_filename);
-    buffer new_path;
+    // moved
+    //buffer new_path;
     load_path_no_filename(new_path, path.buf, path.size);
-    global_cmake_add_library(new_path, source_filename);
+    links += global_cmake_add_library(new_path, source_filename);
   }
   else if constexpr(debug_paths)
     std::clog << "\e[31mAlready proccessed\e[0m\n";
-  handle_file(path.buf); // handle guessed file (systematic names)
+  handle_file(path.buf, new_path); // handle guessed file (systematic names)
   return;
 }

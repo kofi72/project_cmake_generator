@@ -11,8 +11,12 @@ extern std::map<std::string/*directory*/,
 // returns count of files written
 int     global_cmake_write_all_changes();
 
-void    global_cmake_add_library
+buffer  global_cmake_add_library
     (const buffer& path, const buffer& filename);
 
 void    global_cmake_add_executable
     (const buffer& path, const buffer& filename);
+
+void global_cmake_link_libraries
+    (const buffer& path, const buffer& filename, const buffer& list);
+

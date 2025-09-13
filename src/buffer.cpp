@@ -66,7 +66,7 @@ buffer::buffer(const char* cstr)
 }
 
 buffer::buffer(const char* data, size_t length)
-:buf(new char[length+1]), size(length+1)
+:buf(new char[length+1]), size(length+1),ownership(true)
 {
   memcpy(buf, data, length);
   buf[length] = '\0';
