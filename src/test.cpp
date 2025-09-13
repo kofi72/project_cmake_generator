@@ -18,6 +18,7 @@ int main()
   using std::cerr, std::setw;
   cerr << std::left;
 
+  try
   {
     cerr << setw(setw_off) << "Testing alloc and access...";
     buffer buff1(sizeof_test);
@@ -26,57 +27,96 @@ int main()
     cerr << "\e[1;32mPassed\e[0m\n";
     cerr << setw(setw_off) << "Test copy...";
     buffer copy_of_buff1(buff1);
-    assert(copy_of_buff1.size == buff1.size);
-    assert(memcmp(buff1.buf, copy_of_buff1.buf, sizeof_test) == 0);
+    if(not(copy_of_buff1.size == buff1.size))
+      throw test_failed();
+    if(not(memcmp(buff1.buf, copy_of_buff1.buf, sizeof_test) == 0))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
     cerr << setw(setw_off) << "Test inflating copy...";
     buffer bigger_copy(buff1, sizeof_test*2);
-    assert(memcmp(buff1.buf, bigger_copy.buf, sizeof_test) == 0);
+    if(not(memcmp(buff1.buf, bigger_copy.buf, sizeof_test) == 0))
+      throw test_failed();
     for(int i = sizeof_test; i < sizeof_test*2; i++)
       bigger_copy.buf[i] = rand();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+  try
   {
     cerr << setw(setw_off) << "Test append operation...";
     buffer text1("Hello ");
     buffer text2("World!");
     buffer hello_world(text1);
     hello_world += text2;
-    assert(memcmp(hello_world.buf, "Hello \0World!\0", hello_world.size) == 0);
+    if(not(memcmp(hello_world.buf, "Hello \0World!\0", hello_world.size) == 0))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+  try
   {
     cerr << setw(setw_off) << "Test cstr operation...";
     buffer meow("Im a cat");
-    assert(strcmp(meow.buf, "Im a cat") == 0);
+    if(not(strcmp(meow.buf, "Im a cat") == 0))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+  try
   {
     cerr << setw(setw_off) << "Test overwrite operator...";
     buffer empty;
-    assert(empty.size == 0);
-    assert(empty.buf == nullptr);
+    if(not(empty.size == 0))
+      throw test_failed();
+    if(not(empty.buf == nullptr))
+      throw test_failed();
     buffer yapping("woof woof meow meow woof woof woof meow meow");
     empty = yapping;
-    assert(yapping.size == empty.size);
-    assert(strlen(empty.buf) == yapping.size-1);
+    if(not(yapping.size == empty.size))
+      throw test_failed();
+    if(not(strlen(empty.buf) == yapping.size-1))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+  try
   {
     cerr << setw(setw_off) << "Test append operator 2...";
     buffer empty;
     buffer non_empty("yesh");
     empty += non_empty;
-    assert(empty.size == 5);
-    assert(strcmp(empty.buf, "yesh") == 0);
+    if(not(empty.size == 5))
+      throw test_failed();
+    if(not(strcmp(empty.buf, "yesh") == 0))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
     cerr << setw(setw_off) << "Test append operator 3...";
     empty += non_empty;
-    assert(empty.size == 10);
-    assert(strcmp(empty.buf, "yesh") == 0);
-    assert(memcmp(empty.buf, "yesh\0yesh", 10) == 0);
+    if(not(empty.size == 10))
+      throw test_failed();
+    if(not(strcmp(empty.buf, "yesh") == 0))
+      throw test_failed();
+    if(not(memcmp(empty.buf, "yesh\0yesh", 10) == 0))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+  try
   {
     cerr << setw(setw_off) << "Test append operator 4...";
     buffer buff1("text");
@@ -84,28 +124,56 @@ int main()
     buffer buff3("/notext");
     buff2+=buff3;
     constexpr const char * const expected = "text\0/notext\0";
-    assert(memcmp(buff2.buf, expected, 13) == 0);
-    assert(buff2.size == 13);
+    if(not(memcmp(buff2.buf, expected, 13) == 0))
+      throw test_failed();
+    if(not(buff2.size == 13))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+  try
   {
     cerr << setw(setw_off) << "Test append operator 5...";
     std::map<char, buffer> test_map;
     test_map.emplace('\0', "test");
     test_map['\0'] += " continue";
-    assert(memcmp(test_map['\0'].buf, "test\0 continue\0", 15) == 0);
+    if(not(memcmp(test_map['\0'].buf, "test\0 continue\0", 15) == 0))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+  try
   {
     cerr << setw(setw_off) << "Test replace....";
     buffer placeholder;
-    placeholder = "replacement";
+    constexpr char const*const msg = "replacement";
+    placeholder = msg;
+    if(not(strcmp(placeholder.buf, msg) == 0))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+  try
   {
     cerr << setw(setw_off) << "Test alloc memcpy....";
     buffer placeholder(sizeof_test);
-    placeholder = "replacement";
+    constexpr char const*const msg = "replacement";
+    placeholder = msg;
+    if(not(strcmp(placeholder.buf, msg) == 0))
+      throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
+  }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
   }
 }
