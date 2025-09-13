@@ -4,6 +4,18 @@
 #include <string>
 #include <tuple>
 
+#define scramble_targets false
+#if scramble_targets 
+constexpr const size_t scramble_length = 3;
+constexpr char scramble_base[] = {
+    'a','b','c','d','e','f','g','h','i','j','k','l','m',
+        'n','o','p','q','r','s','t','u','v','w','x','y','z',
+            'A','B','C','D','E','F','G','H','I','J','K','L','M',
+                'N','O','P','Q','R','S','T','U','V','W','X','Y','Z'
+                };
+constexpr size_t sizeof_scramble_base = sizeof(scramble_base);
+#endif
+
 extern std::map<std::string/*directory*/, 
   std::tuple<buffer/*libraries*/, buffer/*execs*/, buffer/*link*/>> 
     cache;
@@ -17,6 +29,8 @@ buffer  global_cmake_add_library
 void    global_cmake_add_executable
     (const buffer& path, const buffer& filename);
 
-void global_cmake_link_libraries
+void    global_cmake_link_libraries
     (const buffer& path, const buffer& filename, const buffer& list);
 
+buffer  extract_link_name
+    (const buffer& path, const buffer& filename);

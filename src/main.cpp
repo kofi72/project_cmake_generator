@@ -36,6 +36,7 @@ int main(int argc, char** argv)
     load_path_no_filename(path_without_file, argv[i], path_cstrlen);
 
     handle_file(argv[i], path_without_file);
+    global_cmake_add_executable(path_without_file, strrchr(argv[i], '/')+1);
     global_cmake_link_libraries(path_without_file, strrchr(argv[i], '/')+1, links);
   }
   (void) global_cmake_write_all_changes();

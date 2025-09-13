@@ -78,9 +78,9 @@ buffer::buffer() noexcept
 buffer::buffer(buffer&& other) noexcept
 : buf(other.buf), size(other.size), ownership(other.ownership)
 {
-  other.buf = new char[1]; // Minimal valid state
-  other.size = 1;
-  other.ownership = true;
+  other.buf = nullptr; // Minimal valid state
+  other.size = 0;
+  other.ownership = false;
 }
 
 buffer& buffer::operator+=(const buffer& obj)

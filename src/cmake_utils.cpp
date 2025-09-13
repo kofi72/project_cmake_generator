@@ -13,6 +13,37 @@ std::map<std::string/*directory*/,
   std::tuple<buffer/*libraries*/, buffer/*execs*/, buffer/*link*/>>
     cache;
 
+#if scramble_targets 
+  #include <sys/stat.h>
+  std::map<ino_t, buffer> mapped_targets;
+#endif
+
+buffer  extract_link_name(const buffer& path, const buffer& filename)
+{
+  constexpr size_t ext_size_w_null = strlen(".cpp")+1;
+  buffer link_name(filename.buf, filename.size-ext_size_w_null);
+#if scramble_targets == false
+  return link_name;
+#else
+    std::string path_as_str = get_real_path(path) + '/' + filename.buf;
+    struct stat stat_data;
+    int retn = stat(path_as_str.c_str(), &stat_data);
+    if(retn == -1)
+      throw std::runtime_error("scrambler failed");
+    if(mapped_targets.contains(stat_data.st_ino))
+      return mapped_targets[stat_data.st_ino];
+
+    size_t old_link_size = link_name.size;
+    link_name.extend(old_link_size+scramble_length);
+    for(size_t i = 0; i < scramble_length; i++)
+      link_name.buf[old_link_size+i] 
+        = scramble_base[rand()%sizeof_scramble_base];
+
+    mapped_targets[stat_data.st_ino] = link_name;
+    return link_name;
+#endif
+}
+
 // returns count of files written
 int global_cmake_write_all_changes()
 {
@@ -33,12 +64,13 @@ buffer global_cmake_add_library(const buffer& path, const buffer& filename)
   constexpr char const * const library_msg = "add_library(";
   constexpr size_t library_msg_size = strlen(library_msg);
 
-  assert(filename.size > 4);
-  buffer compile_module(library_msg_size+filename.size*2-2);
+  buffer link_name = extract_link_name(path, filename);
+
+  buffer compile_module(library_msg_size+filename.size+link_name.size+2);
   memcpy(compile_module.buf, library_msg, library_msg_size);
-  memcpy(compile_module.buf+library_msg_size, filename.buf, filename.size-5);
-  compile_module.buf[library_msg_size+(filename-5)] = ' ';
-  memcpy(compile_module.buf+library_msg_size+(filename-4), filename.buf, filename.size);
+  memcpy(compile_module.buf+library_msg_size, link_name.buf, link_name.size);
+  compile_module.buf[library_msg_size+link_name.size] = ' ';
+  memcpy(compile_module.buf+library_msg_size+link_name.size+1, filename.buf, filename.size);
   memcpy(compile_module.buf+(compile_module-2), ")\n", 2);
   // ====
   if(cache.contains(path_as_str))
@@ -58,12 +90,13 @@ void global_cmake_add_executable(const buffer& path, const buffer& filename)
   constexpr char const * const executable_msg = "add_executable(";
   constexpr size_t executable_msg_size = strlen(executable_msg);
 
-  assert(filename.size > 4);
-  buffer compile_module(executable_msg_size+filename.size*2-2);
+  buffer link_name = extract_link_name(path, filename);
+
+  buffer compile_module(executable_msg_size+filename.size+2+link_name.size);
   memcpy(compile_module.buf, executable_msg, executable_msg_size);
-  memcpy(compile_module.buf+executable_msg_size, filename.buf, filename.size-5);
-  compile_module.buf[executable_msg_size+(filename-5)] = ' ';
-  memcpy(compile_module.buf+executable_msg_size+(filename-4), filename.buf, filename.size);
+  memcpy(compile_module.buf+executable_msg_size, link_name.buf, link_name.size);
+  compile_module.buf[executable_msg_size+link_name.size] = ' ';
+  memcpy(compile_module.buf+executable_msg_size+link_name.size+1, filename.buf, filename.size);
   memcpy(compile_module.buf+(compile_module-2), ")\n", 2);
   // ====
   if(cache.contains(path_as_str))
@@ -76,16 +109,18 @@ void global_cmake_link_libraries(const buffer& path, const buffer& filename, con
 {
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
   // ====
-  constexpr char const * const executable_msg = "target_link_libraries(";
-  constexpr size_t executable_msg_size = strlen(executable_msg);
+  constexpr char const * const link_msg = "target_link_libraries(";
+  constexpr size_t link_msg_size = strlen(link_msg);
 
-  assert(filename.size > 4);
-  buffer compile_module(executable_msg_size+filename.size-(filename-5));
-  memcpy(compile_module.buf, executable_msg, executable_msg_size);
-  memcpy(compile_module.buf+executable_msg_size, filename.buf, filename.size-5);
-  compile_module.buf[executable_msg_size+(filename-5)] = ' ';
-  compile_module += list;
-  compile_module += buffer(")\n", 2);
+  buffer link_name(extract_link_name(path, filename));
+
+  buffer compile_module(link_msg_size+filename.size+2+link_name.size);
+  memcpy(compile_module.buf, link_msg, link_msg_size);
+  memcpy(compile_module.buf+link_msg_size, link_name.buf, link_name.size);
+  compile_module.buf[link_msg_size+link_name.size] = ' ';
+  memcpy(compile_module.buf+link_msg_size+link_name.size+1, filename.buf, filename.size);
+  memcpy(compile_module.buf+(compile_module-2), ")\n", 2);
+
   // ====
   if(cache.contains(path_as_str))
     std::get<2>(cache[path_as_str]) += compile_module;
