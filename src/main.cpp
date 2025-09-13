@@ -10,13 +10,13 @@
 #include <vector>
 #include <cassert>
 #include "exception.hxx"
+#include "path_utils.hxx"
+#include <iostream>
 
 // Stage 2
 
 #include "cmake_utils.hxx"
 
-#include <iostream>
-constexpr bool debug_paths = true;
 
 void handle_file(char const* path);
 
@@ -32,10 +32,7 @@ void    main_handle_file(char const*const data, int data_length, const buffer& p
 size_t  get_sizeof_fd(int fd, struct stat& stat_data);
 int     load_file_content(int fd, buffer& placeholder, char const*const path);
 void    read_include_file_name(char const*const data, int &counter, int data_length, const buffer& path);
-void    load_path_no_filename(buffer& placeholder, const char* path, size_t path_cstrlen);
 void    look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename); 
-void    rename_ext_to_cpp(buffer& placeholder);
-void    extract_filename(const buffer& path, buffer& filename_cstr);
 
 void handle_file(const char * path)
 {
@@ -172,29 +169,11 @@ void read_include_file_name(char const*const data, int &counter, int data_length
   return;
 }
 
-// get file directory
-void load_path_no_filename(buffer& placeholder, const char* path, size_t path_cstrlen)
-{
-  if constexpr(debug_paths)
-    std::clog << "\e[1;33mExtract path\e[0m: " << path << '\n';
-
-  buffer filename;
-  extract_filename(path, filename);
-
-  const size_t length = path_cstrlen-filename.size+2;
-  placeholder = buffer(length);
-  memcpy(placeholder.buf, path, length-1);
-  placeholder[length-1] = '\0';
-
-  if constexpr(debug_paths)
-    std::clog << "\e[1;33mExtracted path\e[0m: " << placeholder.buf << "\n";
-}
-
 void look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename)
 {
   if constexpr(debug_paths)
     std::clog << "main.cpp" << ":" << __LINE__ << " i will look for a source .cpp file for header " << filename.buf << " in \e[35mthe same directory\e[0m\n";
-  rename_ext_to_cpp(header_file_path);
+  rename_ext_to(header_file_path, "cpp");
   struct stat src_stat_data;
   int retn = stat(header_file_path.buf, &src_stat_data);
   if(retn == -1)
@@ -218,44 +197,5 @@ void look_for_source(buffer& header_file_path, const buffer& path, const buffer&
   else if constexpr(debug_paths)
     std::clog << "\e[31mAlready proccessed\e[0m\n";
   handle_file(header_file_path.buf); // handle guessed file (systematic names)
-  return;
-}
-
-void    rename_ext_to_cpp(buffer& placeholder)
-{
-  if constexpr(debug_paths)
-    std::clog << "main.cpp" << ":" << __LINE__ << " I will rename header file to source file: " << placeholder.buf << '\n';
-  const size_t old_header_path_len = strlen(placeholder.buf);
-  auto dot_pos = std::find(
-      std::reverse_iterator<char*>(placeholder.buf+old_header_path_len),
-      std::reverse_iterator<char*>(placeholder.buf),
-      '.'
-      );
-  const int extension_length = placeholder.buf-dot_pos.base()+old_header_path_len;
-  const size_t new_length = old_header_path_len+(4-extension_length);
-  strcpy(placeholder.buf+new_length-4, "cpp");
-  if constexpr(debug_paths)
-    std::clog <<  " and i got: " << placeholder.buf << '\n';
-  return;
-}
-
-void    extract_filename(const buffer& path, buffer& filename_cstr)
-{
-  if constexpr(debug_paths)
-    std::clog << "main.cpp" << ":" << __LINE__ << " I will extract filename from: " << path.buf << '\n';
-  char* end = path.buf + strlen(path.buf);
-  auto last_slash = std::find(
-    std::reverse_iterator<char*>(end),
-    std::reverse_iterator<char*>(path.buf),
-    '/');
-  if(last_slash.base() == path.buf)
-  {
-    filename_cstr = path;
-    return;
-  }
-  filename_cstr.extend(end-last_slash.base()+1);
-  strcpy(filename_cstr.buf, last_slash.base());
-  if constexpr(debug_paths)
-    std::clog << " and i extracted filename: " << filename_cstr.buf << '\n';
   return;
 }

@@ -5,6 +5,7 @@
 #include <time.h>
 #include <cstdlib>
 #include <map>
+#include "path_utils.hxx"
 
 #include <cassert>
 
@@ -171,6 +172,19 @@ int main()
     if(not(strcmp(placeholder.buf, msg) == 0))
       throw test_failed();
     cerr << "\e[1;32mPassed\e[0m\n";
+  }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+
+  // ================
+  // == path utils ==
+  // ================
+
+  try
+  {
+    ;
   }
   catch (test_failed &e)
   {
