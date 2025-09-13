@@ -102,4 +102,10 @@ int main()
     placeholder = "replacement";
     cerr << "\e[1;32mPassed\e[0m\n";
   }
+  {
+    cerr << setw(setw_off) << "Test alloc memcpy....";
+    buffer placeholder(sizeof_test);
+    placeholder = "replacement";
+    cerr << "\e[1;32mPassed\e[0m\n";
+  }
 }
