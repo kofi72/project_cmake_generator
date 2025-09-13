@@ -7,5 +7,5 @@ add_library(path_utils path_utils.cpp)
 add_executable(test test.cpp)
 target_link_libraries(test buffer path_utils)
 
-add_executable(gen_no_red main.cpp)
-target_link_libraries(gen_no_red buffer smartfd CMakeUtils exception_kofi path_utils)
+add_executable(generate_cmake  main.cpp)
+target_link_libraries(generate_cmake buffer smartfd CMakeUtils exception_kofi path_utils)
