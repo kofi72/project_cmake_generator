@@ -16,6 +16,7 @@
 #include "cmake_utils.hxx"
 
 #include <iostream>
+constexpr bool debug_paths = true;
 
 void handle_file(char const* path);
 
@@ -26,6 +27,7 @@ int main(int argc, char** argv)
   (void) global_cmake_write_all_changes();
 }
 
+// prototypes
 void    main_handle_file(char const*const data, int data_length, const buffer& path);
 size_t  get_sizeof_fd(int fd, struct stat& stat_data);
 int     load_file_content(int fd, buffer& placeholder, char const*const path);
@@ -37,11 +39,16 @@ void    extract_filename(const buffer& path, buffer& filename_cstr);
 
 void handle_file(const char * path)
 {
+  if constexpr(debug_paths)
+      std::clog << "main.cpp" << ":" << __LINE__ << " Now i will be handling cstr file " << path << '\n';
   try
   {
     const size_t path_cstrlen = strlen(path);
     buffer path_without_file(path_cstrlen);
     load_path_no_filename(path_without_file, path, path_cstrlen);
+
+    if constexpr(debug_paths)
+      std::clog << "main.cpp" << ":" << __LINE__ << "I extracted a char[] path: " << std::string(path_without_file.buf, path_without_file.size) << '\n';
 
     smartfd fd(open(path, O_RDONLY));
     if(fd.fd < 0)
@@ -54,10 +61,7 @@ void handle_file(const char * path)
     int bytes_read = load_file_content(fd.fd, file_content, path);
   
     // INFO
-    constexpr char const * const proc_msg = "\e[1;33mProccessing\e[0m ";
-    write(STDERR_FILENO, proc_msg, strlen(proc_msg));
-    write(STDERR_FILENO, path, path_cstrlen);
-    write(STDERR_FILENO, "...\n", 4);
+    std::clog << "\e[1;33mProccessing\e[0m " << path << "...\n";
   
     main_handle_file(file_content.buf, bytes_read, path_without_file);
   }
@@ -113,7 +117,8 @@ int load_file_content(int fd, buffer& placeholder, char const*const path)
 }
 
 
-void main_handle_file(char const*const data, int data_length, const buffer& path)
+void main_handle_file(char const*const data, int data_length,
+  const buffer& path)
 {
   constexpr char const*const begin  = "#include \"";
   int begin_counter     = 0;
@@ -145,8 +150,7 @@ void read_include_file_name(char const*const data, int &counter, int data_length
   {
     if(counter >= data_length)
     {
-      constexpr char const*const errmsg = "\e[1;31mUnexpected end of file!\e[0m";
-      write(STDERR_FILENO, errmsg, strlen(errmsg));
+      std::clog << "\e[1;31mUnexpected end of file!\e[0m\n";
       throw errno_condition();
     }
     filename.buf[filename_index++] = data[counter++];
@@ -157,30 +161,51 @@ void read_include_file_name(char const*const data, int &counter, int data_length
     }
   }
   filename.buf[filename_index] = '\0';
+  if constexpr(debug_paths)
+    std::clog << "main.cpp" << ":" << __LINE__ << " Now i discovered a new file  " << filename.buf << '\n';
   buffer final_path(path, path+(filename+1));
   strcpy(final_path.buf+path.size, filename.buf);
+  if constexpr(debug_paths)
+    std::clog << "main.cpp" << ":" << __LINE__ << " Now i constructed a path relative to me \e[35m" << final_path.buf << "\e[0m\n";
   handle_file(final_path.buf); // recursively handle all included files
   look_for_source(final_path, path, filename);
   return;
 }
 
+// get file directory
 void load_path_no_filename(buffer& placeholder, const char* path, size_t path_cstrlen)
 {
-  // get file directory
-  auto path_end = std::find(
-    std::reverse_iterator<char const*>(path+path_cstrlen), 
-    std::reverse_iterator<const char*>(path), '/');
-  if(path_end.base() == path)
-    placeholder = "./";
-  else
-    placeholder.enslave(const_cast<char*>(path), path_end.base()-path);
+  if constexpr(debug_paths)
+    std::clog << "\e[1;33mExtract path\e[0m: " << path << '\n';
+
+  buffer filename;
+  extract_filename(path, filename);
+
+  const size_t length = path_cstrlen-filename.size+2;
+  placeholder = buffer(length);
+  memcpy(placeholder.buf, path, length-1);
+  placeholder[length-1] = '\0';
+
+  if constexpr(debug_paths)
+    std::clog << "\e[1;33mExtracted path\e[0m: " << placeholder.buf << "\n";
 }
 
 void look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename)
 {
+  if constexpr(debug_paths)
+    std::clog << "main.cpp" << ":" << __LINE__ << " i will look for a source .cpp file for header " << filename.buf << " in \e[35mthe same directory\e[0m\n";
   rename_ext_to_cpp(header_file_path);
   struct stat src_stat_data;
-  stat(header_file_path.buf, &src_stat_data);
+  int retn = stat(header_file_path.buf, &src_stat_data);
+  if(retn == -1)
+  {
+    if(errno == ENOENT)
+      return; // not found
+    else
+      errno_display();
+  }
+  if constexpr(debug_paths)
+      std::clog << "i assume source file at \e[32m" << header_file_path.buf << "\e[0m\n";
   if(std::find(explored_files.cbegin(), explored_files.cend(), src_stat_data.st_ino)
      == explored_files.cend())
   {
@@ -190,12 +215,16 @@ void look_for_source(buffer& header_file_path, const buffer& path, const buffer&
     load_path_no_filename(new_path, header_file_path.buf, header_file_path.size);
     global_cmake_add_library(new_path, source_filename);
   }
+  else if constexpr(debug_paths)
+    std::clog << "\e[31mAlready proccessed\e[0m\n";
   handle_file(header_file_path.buf); // handle guessed file (systematic names)
   return;
 }
 
 void    rename_ext_to_cpp(buffer& placeholder)
 {
+  if constexpr(debug_paths)
+    std::clog << "main.cpp" << ":" << __LINE__ << " I will rename header file to source file: " << placeholder.buf << '\n';
   const size_t old_header_path_len = strlen(placeholder.buf);
   auto dot_pos = std::find(
       std::reverse_iterator<char*>(placeholder.buf+old_header_path_len),
@@ -205,11 +234,15 @@ void    rename_ext_to_cpp(buffer& placeholder)
   const int extension_length = placeholder.buf-dot_pos.base()+old_header_path_len;
   const size_t new_length = old_header_path_len+(4-extension_length);
   strcpy(placeholder.buf+new_length-4, "cpp");
+  if constexpr(debug_paths)
+    std::clog <<  " and i got: " << placeholder.buf << '\n';
   return;
 }
 
 void    extract_filename(const buffer& path, buffer& filename_cstr)
 {
+  if constexpr(debug_paths)
+    std::clog << "main.cpp" << ":" << __LINE__ << " I will extract filename from: " << path.buf << '\n';
   char* end = path.buf + strlen(path.buf);
   auto last_slash = std::find(
     std::reverse_iterator<char*>(end),
@@ -222,5 +255,7 @@ void    extract_filename(const buffer& path, buffer& filename_cstr)
   }
   filename_cstr.extend(end-last_slash.base()+1);
   strcpy(filename_cstr.buf, last_slash.base());
+  if constexpr(debug_paths)
+    std::clog << " and i extracted filename: " << filename_cstr.buf << '\n';
   return;
 }
