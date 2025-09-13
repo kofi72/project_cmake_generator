@@ -2,7 +2,7 @@
 #include "buffer.hxx"
 #include<cstdlib>
 
-constexpr const bool debug_paths = true;
+constexpr const bool debug_paths = false;
 
 void rename_ext_to(buffer& placeholder, char const*const extension);
 void extract_filename(const buffer& path, buffer& filename_cstr);

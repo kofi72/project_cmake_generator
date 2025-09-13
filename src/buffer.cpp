@@ -65,6 +65,13 @@ buffer::buffer(const char* cstr)
   strcpy(buf, cstr);
 }
 
+buffer::buffer(const char* data, size_t length)
+:buf(new char[length+1]), size(length+1)
+{
+  memcpy(buf, data, length);
+  buf[length] = '\0';
+}
+
 buffer::buffer() noexcept
 :buf(nullptr), size(0),ownership(false) {}
 
@@ -88,7 +95,7 @@ buffer& buffer::operator=(buffer &&obj)
 {
   if(ownership)
     delete[] this->buf;
-  ownership = true;
+  ownership = false;
 
   std::swap(this->buf, obj.buf);
   std::swap(this->size, obj.size);

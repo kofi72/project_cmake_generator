@@ -11,6 +11,7 @@ struct buffer
   buffer(const buffer &to_copy);
   buffer(const buffer &to_copy, size_t new_size);
   buffer(const char*);
+  buffer(const char*, size_t length);
   buffer() noexcept;
   buffer(buffer&& other) noexcept;
   void extend(size_t new_size);

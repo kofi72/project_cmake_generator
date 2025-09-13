@@ -9,13 +9,8 @@ void load_path_no_filename(buffer& placeholder, const char* path, size_t path_cs
   if constexpr(debug_paths)
     std::clog << "\e[1;33mExtract path\e[0m: " << path << '\n';
 
-  buffer filename;
-  extract_filename(path, filename);
-
-  const size_t length = path_cstrlen-filename.size+2;
-  placeholder = buffer(length);
-  memcpy(placeholder.buf, path, length-1);
-  placeholder[length-1] = '\0';
+  const size_t length = strrchr(path, '/')-path;
+  placeholder = buffer(path, length+1);
 
   if constexpr(debug_paths)
     std::clog << "\e[1;33mExtracted path\e[0m: " << placeholder.buf << "\n";
@@ -24,7 +19,7 @@ void load_path_no_filename(buffer& placeholder, const char* path, size_t path_cs
 void    extract_filename(const buffer& path, buffer& filename_cstr)
 {
   if constexpr(debug_paths)
-    std::clog << "main.cpp" << ":" << __LINE__ << " I will extract filename from: " << path.buf << '\n';
+    std::clog << "path_utils.cpp" << ":" << __LINE__ << " I will extract filename from: " << path.buf << '\n';
   char* end = path.buf + strlen(path.buf);
   auto last_slash = std::find(
     std::reverse_iterator<char*>(end),
@@ -45,9 +40,9 @@ void    extract_filename(const buffer& path, buffer& filename_cstr)
 void    rename_ext_to(buffer& placeholder, const char * const ext)
 {
   //with null-termination
-  const size_t ext_len = strlen(ext);
+  const size_t ext_len = strlen(ext)+1;
   if constexpr(debug_paths)
-    std::clog << "main.cpp" << ":" << __LINE__ << " I will rename header file to source file: " << placeholder.buf << '\n';
+    std::clog << "path_utils.cpp" << ":" << __LINE__ << " I will rename header file to source file: " << placeholder.buf << '\n';
   const size_t old_header_path_len = strlen(placeholder.buf);
   auto dot_pos = std::find(
       std::reverse_iterator<char*>(placeholder.buf+old_header_path_len),

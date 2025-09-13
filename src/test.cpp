@@ -178,13 +178,61 @@ int main()
     cerr << "\e[1;31mFailed\e[0m\n";
   }
 
+  try
+  {
+    cerr << setw(setw_off) << "Test limited cstr constr....";
+    buffer placeholder("meow", 2);
+    if(not(strcmp(placeholder.buf, "me") == 0))
+      throw test_failed();
+    cerr << "\e[1;32mPassed\e[0m\n";
+  }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+
   // ================
   // == path utils ==
   // ================
 
   try
   {
-    ;
+    cerr << setw(setw_off) << "Test extract filename....";
+    buffer path("/tmp/main.cpp");
+    buffer filename;
+    extract_filename(path, filename);
+    if(not(strcmp(filename.buf, "main.cpp") == 0))
+      throw test_failed();
+    cerr << "\e[1;32mPassed\e[0m\n";
+  }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+
+  try
+  {
+    cerr << setw(setw_off) << "Test load bare path....";
+    constexpr const char * const cpath = "/tmp/main.cpp";
+    buffer path(cpath);
+    load_path_no_filename(path, cpath, strlen(cpath));
+    if(not(strcmp(path.buf, "/tmp/") == 0))
+      throw test_failed();
+    cerr << "\e[1;32mPassed\e[0m\n";
+  }
+  catch (test_failed &e)
+  {
+    cerr << "\e[1;31mFailed\e[0m\n";
+  }
+
+  try
+  {
+    cerr << setw(setw_off) << "Test rename extension....";
+    buffer path("main.cpp");
+    rename_ext_to(path, "hxx");
+    if(not(strcmp(path.buf, "main.hxx") == 0))
+      throw test_failed();
+    cerr << "\e[1;32mPassed\e[0m\n";
   }
   catch (test_failed &e)
   {

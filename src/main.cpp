@@ -158,24 +158,41 @@ void read_include_file_name(char const*const data, int &counter, int data_length
     }
   }
   filename.buf[filename_index] = '\0';
+  // ------------
   if constexpr(debug_paths)
     std::clog << "main.cpp" << ":" << __LINE__ << " Now i discovered a new file  " << filename.buf << '\n';
-  buffer final_path(path, path+(filename+1));
-  strcpy(final_path.buf+path.size, filename.buf);
+
+  buffer final_path(path, path+filename.size);
+
+  strcpy(final_path.buf+path.size-1, filename.buf);
+
   if constexpr(debug_paths)
     std::clog << "main.cpp" << ":" << __LINE__ << " Now i constructed a path relative to me \e[35m" << final_path.buf << "\e[0m\n";
-  handle_file(final_path.buf); // recursively handle all included files
+
+  handle_file(final_path.buf); // recursively handle included file
   look_for_source(final_path, path, filename);
   return;
 }
+
+void test_for_source(const buffer& path);
 
 void look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename)
 {
   if constexpr(debug_paths)
     std::clog << "main.cpp" << ":" << __LINE__ << " i will look for a source .cpp file for header " << filename.buf << " in \e[35mthe same directory\e[0m\n";
+  
   rename_ext_to(header_file_path, "cpp");
+  test_for_source(header_file_path);
+
+  rename_ext_to(header_file_path, "cxx");
+  test_for_source(header_file_path);
+  return;
+}
+
+void test_for_source(const buffer& path)
+{
   struct stat src_stat_data;
-  int retn = stat(header_file_path.buf, &src_stat_data);
+  int retn = stat(path.buf, &src_stat_data);
   if(retn == -1)
   {
     if(errno == ENOENT)
@@ -184,18 +201,18 @@ void look_for_source(buffer& header_file_path, const buffer& path, const buffer&
       errno_display();
   }
   if constexpr(debug_paths)
-      std::clog << "i assume source file at \e[32m" << header_file_path.buf << "\e[0m\n";
+      std::clog << "i assume source file at \e[32m" << path.buf << "\e[0m\n";
   if(std::find(explored_files.cbegin(), explored_files.cend(), src_stat_data.st_ino)
      == explored_files.cend())
   {
     buffer source_filename;
-    extract_filename(header_file_path, source_filename);
+    extract_filename(path, source_filename);
     buffer new_path;
-    load_path_no_filename(new_path, header_file_path.buf, header_file_path.size);
+    load_path_no_filename(new_path, path.buf, path.size);
     global_cmake_add_library(new_path, source_filename);
   }
   else if constexpr(debug_paths)
     std::clog << "\e[31mAlready proccessed\e[0m\n";
-  handle_file(header_file_path.buf); // handle guessed file (systematic names)
+  handle_file(path.buf); // handle guessed file (systematic names)
   return;
 }
