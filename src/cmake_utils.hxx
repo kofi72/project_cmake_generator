@@ -24,7 +24,7 @@ extern std::map<std::string/*directory*/,
 int     global_cmake_write_all_changes();
 
 buffer  global_cmake_add_library
-    (const buffer& path, const buffer& filename);
+    (const buffer& path, const buffer& filename, const bool dry_run);
 
 void    global_cmake_add_executable
     (const buffer& path, const buffer& filename);

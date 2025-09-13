@@ -21,6 +21,7 @@ constexpr const bool inform_rpt = false;
 
 void handle_file(char const* path, const buffer& path_no_fn);
 buffer links;
+std::vector<ino_t> explored_files;
 
 int main(int argc, char** argv)
 {
@@ -29,6 +30,7 @@ int main(int argc, char** argv)
     // store this executables link targets
     //buffer links;
     links = buffer();
+    explored_files.clear();
     
     // get file path
     const size_t path_cstrlen = strlen(argv[i]);
@@ -82,8 +84,6 @@ void handle_file(const char * path, const buffer& path_without_file)
     return;
   }
 }
-
-std::vector<ino_t> explored_files;
 
 size_t get_sizeof_fd(int fd, struct stat& stat_data)
 {
@@ -216,21 +216,25 @@ void test_for_source(const buffer& path)
     else
       errno_display();
   }
+  
   buffer new_path;
+  load_path_no_filename(new_path, path.buf, path.size);
+  buffer source_filename;
+  extract_filename(path, source_filename);
+  
   if constexpr(debug_paths)
       std::clog << "i assume source file at \e[32m" << path.buf << "\e[0m\n";
   if(std::find(explored_files.cbegin(), explored_files.cend(), src_stat_data.st_ino)
      == explored_files.cend())
   {
-    buffer source_filename;
-    extract_filename(path, source_filename);
-    // moved
-    //buffer new_path;
-    load_path_no_filename(new_path, path.buf, path.size);
-    links += global_cmake_add_library(new_path, source_filename);
+    links += global_cmake_add_library(new_path, source_filename, false);
   }
-  else if constexpr(debug_paths)
-    std::clog << "\e[31mAlready proccessed\e[0m\n";
+  else
+  {
+    if constexpr(debug_paths)
+      std::clog << "\e[31mAlready proccessed\e[0m\n";
+    links += global_cmake_add_library(new_path, source_filename, true);
+  }
   handle_file(path.buf, new_path); // handle guessed file (systematic names)
   return;
 }

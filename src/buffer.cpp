@@ -135,3 +135,11 @@ char& buffer::operator[](int index)
     throw std::out_of_range("index is negative");
   return buf[index];
 }
+
+buffer& buffer::append(char what)
+{
+  this->extend(size+1);
+  // size is updated
+  buf[size-1] = what;
+  return *this;
+}

@@ -57,7 +57,7 @@ int global_cmake_write_all_changes()
   return 0;
 }
 
-buffer global_cmake_add_library(const buffer& path, const buffer& filename)
+buffer global_cmake_add_library(const buffer& path, const buffer& filename, const bool dry_run)
 {
   std::string path_as_str = get_real_path(path) + "/CMakeLists.txt";
   // ====
@@ -65,6 +65,9 @@ buffer global_cmake_add_library(const buffer& path, const buffer& filename)
   constexpr size_t library_msg_size = strlen(library_msg);
 
   buffer link_name = extract_link_name(path, filename);
+
+  if(dry_run)
+    return link_name.append(' ');
 
   buffer compile_module(library_msg_size+filename.size+link_name.size+2);
   memcpy(compile_module.buf, library_msg, library_msg_size);
@@ -114,12 +117,12 @@ void global_cmake_link_libraries(const buffer& path, const buffer& filename, con
 
   buffer link_name(extract_link_name(path, filename));
 
-  buffer compile_module(link_msg_size+filename.size+2+link_name.size);
+  buffer compile_module(link_msg_size+link_name.size+1);
   memcpy(compile_module.buf, link_msg, link_msg_size);
   memcpy(compile_module.buf+link_msg_size, link_name.buf, link_name.size);
   compile_module.buf[link_msg_size+link_name.size] = ' ';
-  memcpy(compile_module.buf+link_msg_size+link_name.size+1, filename.buf, filename.size);
-  memcpy(compile_module.buf+(compile_module-2), ")\n", 2);
+  compile_module += list;
+  compile_module += buffer(")\n", 2);
 
   // ====
   if(cache.contains(path_as_str))

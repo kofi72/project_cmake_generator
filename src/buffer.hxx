@@ -23,4 +23,5 @@ struct buffer
   int operator+(int offset) const noexcept;
   int operator-(int offset) const;
   char& operator[](int index);
+  buffer& append(char what);
 };
