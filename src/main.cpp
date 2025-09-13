@@ -127,13 +127,18 @@ int load_file_content(int fd, buffer& placeholder, char const*const path)
 void main_handle_file(char const*const data, int data_length,
   const buffer& path)
 {
-  constexpr char const*const begin  = "#include \"";
+  constexpr char const*const begin  = "#include\"";
   int begin_counter     = 0;
   int begin_end         = strlen(begin);
   int proccess_counter  = 0;
 
   while(proccess_counter < data_length)
   {
+    if((data[proccess_counter] == ' ' or data[proccess_counter] == '\n') &&  begin[begin_counter-1] == 'e')
+    {
+      proccess_counter++;
+      continue;
+    }
     if(data[proccess_counter++] == begin[begin_counter])
     {
       begin_counter++;
