@@ -6,8 +6,10 @@
 #include <errno.h>
 #include <stdexcept>
 #include <cassert>
+#include <unistd.h>
 
 #include <iostream>
+#include <fstream>
 
 std::map<std::string/*directory*/, 
   std::tuple<buffer/*libraries*/, buffer/*execs*/, buffer/*link*/>>
@@ -47,14 +49,31 @@ buffer  extract_link_name(const buffer& path, const buffer& filename)
 // returns count of files written
 int global_cmake_write_all_changes()
 {
+  int changes = 0;
   for(auto real_directory : cache)
   {
-    std::cerr << "Directory: " << real_directory.first << '\n'
-    << std::string(std::get<0>(real_directory.second).buf, std::get<0>(real_directory.second).size) << '\n'
-    << std::string(std::get<1>(real_directory.second).buf, std::get<1>(real_directory.second).size) << '\n'
-    << std::string(std::get<2>(real_directory.second).buf, std::get<2>(real_directory.second).size) << '\n';
+    if(access(real_directory.first.c_str(), F_OK) == 0)
+    {
+      #if scramble_targets
+        std::clog  << "\e[31mTrouble! The CMakeLists.txt exists already. i will not overwrite it. target scrambler is turned on, this will surely break the project. I will continue, allowing you to handle external CMakeLists.txt integration\e[0m\n";
+      #else
+        std::clog << "\e[31mI refuse to overwrite an existing CMakeLists.txt!\e[0m\n";
+      #endif
+      std::clog << "The CMakeLists.txt in question: \n\e[33m" << real_directory.first << "\e[0m\n";
+      continue;
+    }
+    else
+    {
+      std::ofstream current_cmakelists(real_directory.first.c_str());
+      current_cmakelists
+        << std::string(std::get<0>(real_directory.second).buf, std::get<0>(real_directory.second).size) << '\n'
+        << std::string(std::get<1>(real_directory.second).buf, std::get<1>(real_directory.second).size) << '\n'
+        << std::string(std::get<2>(real_directory.second).buf, std::get<2>(real_directory.second).size) << '\n';
+      current_cmakelists.close();
+      changes++;
+    }
   }
-  return 0;
+  return changes;
 }
 
 std::string global_cmake_add_library(const buffer& path, const buffer& filename, const bool dry_run)
