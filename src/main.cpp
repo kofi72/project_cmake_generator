@@ -23,8 +23,8 @@ constexpr const bool conserve_origin_directory = true;
 constexpr const bool inform_rpt = false;
 
 
-void handle_file(char const* path, const buffer& path_no_fn);
-std::set<std::string> links;
+void handle_file(const buffer& path, const buffer& path_no_fn);
+std::set<buffer> links;
 std::vector<ino_t> explored_files;
 std::vector<ino_t> explored_directories;
 
@@ -35,12 +35,13 @@ int main(int argc, char** argv)
     links.clear();
     
     // get file path
-    const size_t path_cstrlen = strlen(argv[i]);
-    buffer path_without_file(path_cstrlen);
-    load_path_no_filename(path_without_file, argv[i], path_cstrlen);
+    const buffer path(argv[i], argv[i]+strlen(argv[i]));
+    const buffer path_no_fn(load_path_no_filename(path));
     if constexpr(conserve_origin_directory)
     {
-      DIR *origin_directory = opendir(path_without_file.buf);
+      buffer path_no_fn_nt = path_no_fn;
+      path_no_fn_nt.push_back('\0');
+      DIR *origin_directory = opendir(path_no_fn_nt.data());
       struct dirent *directory_info;
       do
       {
@@ -51,43 +52,46 @@ int main(int argc, char** argv)
       explored_directories.push_back(directory_info->d_ino);
     } // - constexpr preserve origin dir inode
 
-    handle_file(argv[i], path_without_file);
-    global_cmake_add_executable(path_without_file, strrchr(argv[i], '/')+1);
-    global_cmake_link_libraries(path_without_file, strrchr(argv[i], '/')+1, links);
+    handle_file(path, path_no_fn);
+
+    const buffer filename(extract_filename(path));
+    global_cmake_add_executable(path_no_fn, filename);
+    global_cmake_link_libraries(path_no_fn, filename, links);
   }
-  (void) global_cmake_write_all_changes();
+  if(global_cmake_write_all_changes() > 0)
+    return 0;
+  return -1;
 }
 
 // prototypes
-void    main_handle_file(char const*const data, int data_length, const buffer& path);
-size_t  get_sizeof_fd(int fd, struct stat& stat_data);
-int     load_file_content(int fd, buffer& placeholder, char const*const path);
-void    read_include_file_name(char const*const data, int &counter, int data_length, const buffer& path);
+void    main_handle_file(buffer data, const buffer& path);
+size_t  get_sizeof_fd(const int fd);
+int     load_file_content(int fd, buffer& placeholder, const buffer& path);
+void    read_include_file_name(const buffer& data, size_t &counter, const buffer& path);
 void    look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename); 
 
-void handle_file(const char * path, const buffer& path_without_file)
+void handle_file(const buffer& path, const buffer&  path_without_file)
 {
   if constexpr(debug_paths)
-      std::clog << "main.cpp" << ":" << __LINE__ << " Now i will be handling cstr file " << path << '\n';
+      std::clog << "main.cpp" << ":" << __LINE__ << " Now i will be handling cstr file " << std::string(path.cbegin(), path.cend())<< '\n';
   try
   {
-    if constexpr(debug_paths)
-      std::clog << "main.cpp" << ":" << __LINE__ << "I extracted a char[] path: " << std::string(path_without_file.buf, path_without_file.size) << '\n';
-
-    smartfd fd(open(path, O_RDONLY));
+    buffer cpath(path);
+    cpath.push_back('\0');
+    smartfd fd(open(cpath.data(), O_RDONLY));
     if(fd.fd < 0)
       errno_display();
   
-    struct stat stat_data;
-    size_t file_size = get_sizeof_fd(fd.fd, stat_data);
+    size_t file_size = get_sizeof_fd(fd.fd);
   
     buffer file_content(file_size);
     int bytes_read = load_file_content(fd.fd, file_content, path);
+    file_content.resize(bytes_read);
   
     // INFO
-    std::clog << "\e[1;33mProccessing\e[0m " << path << "...\n";
+    std::clog << "\e[1;33mProccessing\e[0m " << std::string(path.cbegin(), path.cend()) << "...\n";
   
-    main_handle_file(file_content.buf, bytes_read, path_without_file);
+    main_handle_file(file_content, path_without_file);
   }
   catch(errno_condition &e)
   {
@@ -95,12 +99,15 @@ void handle_file(const char * path, const buffer& path_without_file)
   }
   catch(explored_already &e)
   {
+    if constexpr(debug_paths)
+      std::clog << "explored already!\n";
     return;
   }
 }
 
-size_t get_sizeof_fd(int fd, struct stat& stat_data)
+size_t get_sizeof_fd(const int fd)
 {
+  struct stat stat_data;
   int retn = fstat(fd, &stat_data);
   if(retn < 0)
     errno_display();
@@ -118,36 +125,30 @@ size_t get_sizeof_fd(int fd, struct stat& stat_data)
 }
 
 
-int load_file_content(int fd, buffer& placeholder, char const*const path)
+int load_file_content(int fd, buffer& placeholder, const buffer& path)
 {
   int read_loop_bytes = 0, bytes_read = 0;
   do
   {
-    read_loop_bytes += bytes_read = read(fd, placeholder.buf+read_loop_bytes, placeholder-read_loop_bytes);
+    read_loop_bytes += bytes_read = read(fd, placeholder.data()+read_loop_bytes, placeholder.size()-read_loop_bytes);
     if(bytes_read < 0)
       errno_display();
   }while(bytes_read);
 
-  if(read_loop_bytes != placeholder.size)
-  {
-    constexpr char const*const error_msg = "\e[1;33mWarning!\e[0m Partial read on \n";
-    write(STDERR_FILENO, error_msg, strlen(error_msg)-1);
-    write(STDERR_FILENO, path, strlen(path));
-    write(STDERR_FILENO, error_msg+strlen(error_msg)-1, 1);
-  }
+  if(read_loop_bytes != placeholder.size())
+    std::clog << "\e[1;33mWarning!\e[0m Partial read on \n" << std::string(path.cbegin(), path.cend()) << '\n';
   return read_loop_bytes;
 }
 
 
-void main_handle_file(char const*const data, int data_length,
-  const buffer& path)
+void    main_handle_file(buffer data, const buffer& path)
 {
   constexpr char const*const begin  = "#include\"";
-  int begin_counter     = 0;
-  int begin_end         = strlen(begin);
-  int proccess_counter  = 0;
+  size_t begin_counter     = 0;
+  size_t begin_end         = strlen(begin);
+  size_t proccess_counter  = 0;
 
-  while(proccess_counter < data_length)
+  while(proccess_counter < data.size())
   {
     if((data[proccess_counter] == ' ' or data[proccess_counter] == '\n') &&  begin[begin_counter-1] == 'e')
     {
@@ -159,7 +160,7 @@ void main_handle_file(char const*const data, int data_length,
       begin_counter++;
       if(begin_counter == begin_end)
       {
-        read_include_file_name(data, proccess_counter, data_length, path);
+        read_include_file_name(data, proccess_counter, path);
         begin_counter = 0;
       }
     }
@@ -169,55 +170,50 @@ void main_handle_file(char const*const data, int data_length,
   return;
 }
 
-void read_include_file_name(char const*const data, int &counter, int data_length, const buffer& path)
+void read_include_file_name(const buffer& data, size_t &counter, const buffer& path)
 {
-  int filename_size = 256, filename_index = 0;
-  buffer filename(filename_size);
+  buffer filename;
   while(data[counter] != '\"')
   {
-    if(counter >= data_length)
+    if(counter >= data.size())
     {
       std::clog << "\e[1;31mUnexpected end of file!\e[0m\n";
       throw errno_condition();
     }
-    filename.buf[filename_index++] = data[counter++];
-    if(filename_index == filename_size)
-    {
-      filename_size += 512;
-      filename.extend(filename_size);
-    }
+    filename.push_back(data[counter++]);
   }
-  filename.buf[filename_index] = '\0';
   // ------------
   if constexpr(debug_paths)
-    std::clog << "main.cpp" << ":" << __LINE__ << " Now i discovered a new file  " << filename.buf << '\n';
+    std::clog << "main.cpp" << ":" << __LINE__ << " Now i discovered a new file  " << std::string(filename.cbegin(), filename.cend()) << '\n';
 
-  buffer final_path(path, path+filename.size);
-
-  strcpy(final_path.buf+path.size-1, filename.buf);
+  buffer final_path(path.cbegin(), path.cend());
+  final_path.insert(final_path.end(), filename.cbegin(), filename.cend());
 
   if constexpr(debug_paths)
-    std::clog << "main.cpp" << ":" << __LINE__ << " Now i constructed a path relative to me \e[35m" << final_path.buf << "\e[0m\n";
+    std::clog << "main.cpp" << ":" << __LINE__ << " Now i constructed a path relative to me \e[35m" << std::string(final_path.cbegin(), final_path.cend())<< "\e[0m\n";
 
-  buffer path_only;
-  load_path_no_filename(path_only, final_path.buf, final_path.size);
+  const buffer path_only(load_path_no_filename(final_path));
 
   // check if we know this directory
-  DIR* may_be_new_directory = opendir(path_only.buf);
-  struct dirent* directory_information;
-  do
   {
-    directory_information = readdir(may_be_new_directory);
-  }while(not (strcmp(directory_information->d_name, ".") == 0));
-  
-  if(std::find(explored_directories.cbegin(), explored_directories.cend(), directory_information->d_ino)
-    == explored_directories.cend())
-  {
-    global_cmake_add_directory(path, traverse(path, path_only));
-    explored_directories.push_back(directory_information->d_ino);
+    buffer path_only_nt = path_only;
+    path_only_nt.push_back('\0');
+    DIR* may_be_new_directory = opendir(path_only_nt.data());
+    struct dirent* directory_information;
+    do
+    {
+      directory_information = readdir(may_be_new_directory);
+    }while(not (strcmp(directory_information->d_name, ".") == 0));
+    
+    if(std::find(explored_directories.cbegin(), explored_directories.cend(), directory_information->d_ino)
+      == explored_directories.cend())
+    {
+      global_cmake_add_directory(path, traverse(path, path_only));
+      explored_directories.push_back(directory_information->d_ino);
+    }
   }
 
-  handle_file(final_path.buf, path); // recursively handle included file
+  handle_file(final_path, path); // recursively handle included file
   look_for_source(final_path, path, filename);
   return;
 }
@@ -227,12 +223,15 @@ void test_for_source(const buffer& path);
 void look_for_source(buffer& header_file_path, const buffer& path, const buffer& filename)
 {
   if constexpr(debug_paths)
-    std::clog << "main.cpp" << ":" << __LINE__ << " i will look for a source .cpp file for header " << filename.buf << " in \e[35mthe same directory\e[0m\n";
+    std::clog << "main.cpp" << ":" << __LINE__ << " i will look for a source .cpp file for header " << std::string(filename.cbegin(), filename.cend()) << " in \e[35mthe same directory\e[0m\n";
   
-  rename_ext_to(header_file_path, "cpp");
+  header_file_path = rename_ext_to(header_file_path, "cpp");
   test_for_source(header_file_path);
 
-  rename_ext_to(header_file_path, "cxx");
+  header_file_path = rename_ext_to(header_file_path, "cxx");
+  test_for_source(header_file_path);
+
+  header_file_path = rename_ext_to(header_file_path, "c");
   test_for_source(header_file_path);
   return;
 }
@@ -240,7 +239,9 @@ void look_for_source(buffer& header_file_path, const buffer& path, const buffer&
 void test_for_source(const buffer& path)
 {
   struct stat src_stat_data;
-  int retn = stat(path.buf, &src_stat_data);
+  buffer cpath(path);
+  cpath.push_back('\0');
+  int retn = stat(path.data(), &src_stat_data);
   if(retn == -1)
   {
     if(errno == ENOENT)
@@ -249,14 +250,13 @@ void test_for_source(const buffer& path)
       errno_display();
   }
   
-  buffer new_path;
-  load_path_no_filename(new_path, path.buf, path.size);
-  buffer source_filename;
-  extract_filename(path, source_filename);
+  buffer new_path(load_path_no_filename(path));
+  buffer source_filename(extract_filename(path));
   
   if constexpr(debug_paths)
-      std::clog << "i assume source file at \e[32m" << path.buf << "\e[0m\n";
-  if(std::find(explored_files.cbegin(), explored_files.cend(), src_stat_data.st_ino)
+      std::clog << "i assume source file at \e[32m" << std::string(path.cbegin(), path.cend()) << "\e[0m\n";
+
+if(std::find(explored_files.cbegin(), explored_files.cend(), src_stat_data.st_ino)
      == explored_files.cend())
   {
     links.insert(global_cmake_add_library(new_path, source_filename, false));
@@ -267,6 +267,7 @@ void test_for_source(const buffer& path)
       std::clog << "\e[31mAlready proccessed\e[0m\n";
     links.insert(global_cmake_add_library(new_path, source_filename, true));
   }
-  handle_file(path.buf, new_path); // handle guessed file (systematic names)
+
+  handle_file(path, new_path); // handle guessed file (systematic names)
   return;
 }

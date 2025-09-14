@@ -17,14 +17,14 @@ constexpr char scramble_base[] = {
 constexpr size_t sizeof_scramble_base = sizeof(scramble_base);
 #endif
 
-extern std::map<std::string/*directory*/, 
+extern std::map<buffer/*directory*/, 
   std::tuple<buffer/*libraries*/, buffer/*execs*/, buffer/*link*/>> 
     cache;
 
 // returns count of files written
 int     global_cmake_write_all_changes();
 
-std::string  global_cmake_add_library
+buffer  global_cmake_add_library
     (const buffer& path, const buffer& filename, const bool dry_run);
 
 void    global_cmake_add_directory
@@ -34,7 +34,7 @@ void    global_cmake_add_executable
     (const buffer& path, const buffer& filename);
 
 void    global_cmake_link_libraries
-    (const buffer& path, const buffer& filename, const std::set<std::string>& list);
+    (const buffer& path, const buffer& filename, const std::set<buffer>& list);
 
 buffer  extract_link_name
     (const buffer& path, const buffer& filename);

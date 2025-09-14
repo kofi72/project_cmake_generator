@@ -6,86 +6,95 @@
 #include <limits.h>
 
 // get file directory
-void load_path_no_filename(buffer& placeholder, const char* path, size_t path_cstrlen)
+buffer load_path_no_filename(const buffer& path)
 {
   if constexpr(debug_paths)
-    std::clog << "\e[1;33mExtract path\e[0m: " << path << '\n';
+    std::clog << "\e[1;33mExtract path\e[0m: " << std::string(path.cbegin(), path.cend()) << '\n';
 
-  const size_t length = strrchr(path, '/')-path;
-  placeholder = buffer(path, length+1);
+  const auto last_slash_it = std::find(path.crbegin(), path.crend(), '/');
+
+  const buffer path_no_fn(path.cbegin(), last_slash_it.base());
 
   if constexpr(debug_paths)
-    std::clog << "\e[1;33mExtracted path\e[0m: " << placeholder.buf << "\n";
+    std::clog << "\e[1;33mExtracted path\e[0m: " << std::string(path_no_fn.cbegin(),  path_no_fn.cend()) << "\n";
+
+  return path_no_fn;
 }
 
-void    extract_filename(const buffer& path, buffer& filename_cstr)
+buffer extract_filename(const buffer& path)
 {
   if constexpr(debug_paths)
-    std::clog << "path_utils.cpp" << ":" << __LINE__ << " I will extract filename from: " << path.buf << '\n';
-  char* end = path.buf + strlen(path.buf);
-  auto last_slash = std::find(
-    std::reverse_iterator<char*>(end),
-    std::reverse_iterator<char*>(path.buf),
-    '/');
-  if(last_slash.base() == path.buf)
+    std::clog << "path_utils.cpp" << ":" << __LINE__ << " I will extract filename from: " << std::string(path.cbegin(), path.cend()) << '\n';
+  const auto last_slash = std::find(path.crbegin(), path.crend(), '/');
+
+  if(last_slash == path.crend())
   {
-    filename_cstr = path;
-    return;
+    if constexpr(debug_paths)
+      std::clog << " and there was nothing to extract\n";
+    return path;
   }
-  filename_cstr.extend(end-last_slash.base()+1);
-  strcpy(filename_cstr.buf, last_slash.base());
+
+  const buffer filename(last_slash.base(), path.cend());
   if constexpr(debug_paths)
-    std::clog << " and i extracted filename: " << filename_cstr.buf << '\n';
-  return;
+    std::clog << " and i extracted filename: " << std::string(filename.cbegin(), filename.cend()) << '\n';
+  return filename;
 }
 
-void    rename_ext_to(buffer& placeholder, const char * const ext)
+buffer rename_ext_to(const buffer& old_path, const char * const ext)
 {
-  //with null-termination
-  const size_t ext_len = strlen(ext)+1;
+  const size_t new_ext_len = strlen(ext);
   if constexpr(debug_paths)
-    std::clog << "path_utils.cpp" << ":" << __LINE__ << " I will rename header file to source file: " << placeholder.buf << '\n';
-  const size_t old_header_path_len = strlen(placeholder.buf);
-  auto dot_pos = std::find(
-      std::reverse_iterator<char*>(placeholder.buf+old_header_path_len),
-      std::reverse_iterator<char*>(placeholder.buf),
-      '.'
-      );
-  const int extension_length /*old ext*/= placeholder.buf-dot_pos.base()+old_header_path_len;
-  const size_t new_length = old_header_path_len+(ext_len-extension_length);
-  strcpy(placeholder.buf+new_length-ext_len, ext);
+    std::clog << "path_utils.cpp" << ":" << __LINE__ << " I will rename header file to source file: " << std::string(old_path.cbegin(), old_path.cend()) << '\n';
+  const size_t old_header_path_len = old_path.size();
+
+  const auto dot_pos = std::find(old_path.crbegin(), old_path.crend(), '.');
+
+  const int ext_length /*old ext*/ = std::distance(dot_pos.base(), old_path.cend());
+  const size_t new_length = old_path.size()+(new_ext_len-ext_length);
+  
+  buffer new_path;
+  new_path.reserve(new_length);
+
+  new_path.insert(new_path.end(), old_path.begin(), dot_pos.base());
+  new_path.insert(new_path.end(), ext, ext+new_ext_len);
+
   if constexpr(debug_paths)
-    std::clog <<  " and i got: " << placeholder.buf << '\n';
-  return;
+    std::clog <<  " and i got: " << std::string(new_path.cbegin(), new_path.cend()) << '\n';
+  return new_path;
 }
 
-std::string get_real_path(const buffer& virt_path)
+buffer get_real_path(buffer virt_path)
 {
-  char* retn = realpath(virt_path.buf, NULL);
+  virt_path.push_back('\0');
+  char* retn = realpath(virt_path.data(), NULL);
   if(NULL == retn)
   {
     if(errno == ENOENT)
     {
-      buffer path_fix("./");
-      path_fix += virt_path;
-      retn = realpath(path_fix.buf, NULL);
+      const buffer copy = virt_path;
+      virt_path[0] = '.';
+      virt_path[1] = '/';
+      virt_path.insert(virt_path.begin()+2, copy.cbegin(), copy.cend());
+
+      retn = realpath(virt_path.data(), NULL);
       if(retn == NULL)
         throw std::runtime_error("Failed to resolve real path");
     }
     else
       throw std::runtime_error(strerror(errno));
   }
-  std::string retn_str = retn;
+  buffer retn_final(retn, retn+strlen(retn));
   free(retn);
-  return retn_str;
+  return retn_final;
 }
 
-// both buffers below are to be NULL terminated
-buffer traverse(const buffer& from, const buffer& to)
+buffer traverse(buffer from, buffer to)
 {
+  from.push_back('\0');
+  to.push_back('\0');
   // both paths are relative to us
-  char *bgn = realpath(from.buf, NULL),
-    *end = realpath(to.buf, NULL);
+  char *bgn = realpath(from.data(), NULL),
+    *end = realpath(to.data(), NULL);
 
   if(bgn== NULL or end == NULL)
     throw std::runtime_error("could not resolve real path");
@@ -95,28 +104,30 @@ buffer traverse(const buffer& from, const buffer& to)
     i++;
   i++;
 
-  size_t result_index = 0;
-  buffer result(PATH_MAX);
+  buffer result;
+  result.reserve(PATH_MAX);
   
   // First lets back up until first shared directory
+  constexpr char const * const back_up = "../";
+  constexpr const size_t back_up_size = 3;
 
   for(size_t bgn_i = i; bgn[bgn_i]; bgn_i++)
   {
     if(bgn[bgn_i] == '/')
-    {
-      result.buf[result_index++] = '.';
-      result.buf[result_index++] = '.';
-      result.buf[result_index++] = '/';
-    }
+      result.insert(result.end(), back_up, back_up+back_up_size);
   }
 
   // Now lets step into the different directory
 
-  strcpy(result.buf+result_index, end+i);
+  const char * path_rest = end+i;
 
-  std::cerr << "The relative dir is: " << result.buf << '\n';
+  result.insert(result.end(), path_rest, path_rest+strlen(path_rest));
+
+  if constexpr(debug_paths)
+    std::clog << "The relative dir is: " << std::string(result.cbegin(), result.cend()) << '\n';
 
   free(bgn);
   free(end);
-  return buffer(result.buf); // this constructor shrinks buffer to fit cstr
+  result.shrink_to_fit();
+  return result;
 }
