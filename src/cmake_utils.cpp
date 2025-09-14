@@ -12,6 +12,8 @@
 #include <iostream>
 #include <fstream>
 
+#include "params.hxx"
+
 std::map<buffer/*directory*/, 
   std::tuple<buffer/*libraries*/, buffer/*execs*/, buffer/*link*/>>
     global_cmake_cache;
@@ -30,7 +32,7 @@ buffer  extract_link_name(const buffer& path, const buffer& filename)
 #else
     buffer path_complete_nt(get_real_path(path));
     path_complete_nt.push_back('/');
-    path_complete_nt.insert(path_complete.end(), filename.cbegin(), filename.cend());
+    path_complete_nt.insert(path_complete_nt.end(), filename.cbegin(), filename.cend());
     path_complete_nt.push_back('\0');
     struct stat stat_data;
     int retn = stat(path_complete_nt.data(), &stat_data);
@@ -50,9 +52,22 @@ buffer  extract_link_name(const buffer& path, const buffer& filename)
 int global_cmake_write_all_changes()
 {
   int changes = 0;
+
+  if(read_only_dry_run)
+  {
+    for(const auto& real_directory : global_cmake_cache)
+    {
+      std::cout << std::string(real_directory.first.cbegin(), real_directory.first.cend()) << '\n'
+        << std::string(std::get<0>(real_directory.second).cbegin(), std::get<0>(real_directory.second).cend())<< '\n'
+        << std::string(std::get<1>(real_directory.second).cbegin(), std::get<1>(real_directory.second).cend())<< '\n'
+        << std::string(std::get<2>(real_directory.second).cbegin(), std::get<2>(real_directory.second).cend())<< '\n';
+    }
+      return changes;
+  }
+
   for(const auto& real_directory : global_cmake_cache)
   {
-    if(access(std::string(real_directory.first.cbegin(), real_directory.first.cend()).c_str(), F_OK) == 0)
+    if(not force_overwrite and (access(std::string(real_directory.first.cbegin(), real_directory.first.cend()).c_str(), F_OK) == 0))
     {
       #if scramble_targets
         std::clog  << "\e[31mTrouble! The CMakeLists.txt exists already. i will not overwrite it. target scrambler is turned on, this will surely break the project. I will continue, allowing you to handle external CMakeLists.txt integration\e[0m\n";
@@ -165,6 +180,8 @@ void  global_cmake_add_directory(const buffer& path, const buffer& link_name)
 
 void global_cmake_link_libraries(const buffer& path, const buffer& filename, const std::set<buffer>& list)
 {
+  if(list.empty())
+    return; // no targets to link
   buffer path_as_str(get_real_path(path));
   path_as_str.insert(path_as_str.end(), cmakelists_cstr, cmakelists_cstr+cmakelists_cstr_len);
   // ====

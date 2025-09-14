@@ -20,6 +20,8 @@ constexpr const bool conserve_origin_directory = true;
 #include <dirent.h>
 #include <sys/types.h>
 
+#include "params.hxx"
+
 constexpr const bool inform_rpt = false;
 
 
@@ -32,6 +34,8 @@ int main(int argc, char** argv)
 {
   for(int i = 1; i < argc; i++)
   {
+    if(handled_param(argv[i]))
+      continue;
     links.clear();
     
     // get file path
@@ -232,6 +236,9 @@ void look_for_source(buffer& header_file_path, const buffer& path, const buffer&
   test_for_source(header_file_path);
 
   header_file_path = rename_ext_to(header_file_path, "c");
+  test_for_source(header_file_path);
+
+  header_file_path = rename_ext_to(header_file_path, "c++");
   test_for_source(header_file_path);
   return;
 }

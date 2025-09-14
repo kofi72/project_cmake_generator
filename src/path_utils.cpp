@@ -131,3 +131,30 @@ buffer traverse(buffer from, buffer to)
   result.shrink_to_fit();
   return result;
 }
+
+bool   branching_off(buffer from, buffer to)
+{
+  from.push_back('\0');
+  to.push_back('\0');
+  // both paths are relative to us
+  char *bgn = realpath(from.data(), NULL),
+    *end = realpath(to.data(), NULL);
+
+  if(bgn== NULL or end == NULL)
+    throw std::runtime_error("could not resolve real path");
+
+  size_t i = 0;
+  while(bgn[i] && end[i] && (bgn[i] == end[i]))
+    i++;
+  // if none are NULL they differ (based on while loop)
+  // that means `to` is not branching off `from`
+  if(bgn[i] && end[i])
+    return false;
+  // up to this point paths were identical, now from is NULL
+  // this means `to` is deeper than `from` as long as `to` is not NULL
+  if((not bgn[i]) and end[i])
+    return true;
+  else // `from` continues or ends, however `to` ends or differs
+       // in any case `to` is not branching off
+    return false;
+}

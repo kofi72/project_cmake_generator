@@ -10,3 +10,4 @@ buffer extract_filename(const buffer& path);
 buffer rename_ext_to(const buffer& old_path, const char * const ext);
 buffer get_real_path(buffer virt_path);
 buffer traverse(buffer from, buffer to);
+bool   branching_off(buffer from, buffer to);
