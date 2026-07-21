@@ -57,10 +57,11 @@ int global_cmake_write_all_changes()
   {
     for(const auto& real_directory : global_cmake_cache)
     {
+      auto& [lib,exec,link] = real_directory.second;
       std::cout << std::string(real_directory.first.cbegin(), real_directory.first.cend()) << '\n'
-        << std::string(std::get<0>(real_directory.second).cbegin(), std::get<0>(real_directory.second).cend())<< '\n'
-        << std::string(std::get<1>(real_directory.second).cbegin(), std::get<1>(real_directory.second).cend())<< '\n'
-        << std::string(std::get<2>(real_directory.second).cbegin(), std::get<2>(real_directory.second).cend())<< '\n';
+        << std::string(lib.cbegin(), lib.cend())<< '\n'
+        << std::string(exec.cbegin(), exec.cend())<< '\n'
+        << std::string(link.cbegin(), link.cend())<< '\n';
     }
       return changes;
   }
@@ -81,10 +82,11 @@ int global_cmake_write_all_changes()
     {
       std::ofstream current_cmakelists(std::string(real_directory.first.cbegin(), real_directory.first.cend()));
       
+      auto& [lib,exec,link] = real_directory.second;
       current_cmakelists
-        << std::string(std::get<0>(real_directory.second).cbegin(), std::get<0>(real_directory.second).cend())<< '\n'
-        << std::string(std::get<1>(real_directory.second).cbegin(), std::get<1>(real_directory.second).cend())<< '\n'
-        << std::string(std::get<2>(real_directory.second).cbegin(), std::get<2>(real_directory.second).cend())<< '\n';
+        << std::string(lib.cbegin(), lib.cend())<< '\n'
+        << std::string(exec.cbegin(), exec.cend()) << '\n'
+        << std::string(link.cbegin(), link.cend()) << '\n';
       
       current_cmakelists.close();
       changes++;
